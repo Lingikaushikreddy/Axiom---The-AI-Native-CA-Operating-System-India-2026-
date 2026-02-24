@@ -1,0 +1,503 @@
+// =============================================================================
+// Axiom - The AI-Native CA Operating System
+// Prisma Schema for PostgreSQL (OCI Autonomous Database)
+// =============================================================================
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// =============================================================================
+// Enums
+// =============================================================================
+
+enum UserRole {
+  PARTNER
+  MANAGER
+  ASSOCIATE
+  CLIENT
+  AUDITOR
+}
+
+enum ClientType {
+  INDIVIDUAL
+  COMPANY
+  LLP
+  PARTNERSHIP
+}
+
+enum TaxRegime {
+  OLD_REGIME
+  NEW_REGIME
+}
+
+enum TaxComputationStatus {
+  DRAFT
+  AI_COMPUTED
+  UNDER_REVIEW
+  CA_APPROVED
+  FILED
+}
+
+enum GSTReconciliationStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  FLAGGED
+}
+
+enum GSTMismatchAction {
+  PENDING
+  ACCEPTED
+  DISPUTED
+  RESOLVED
+}
+
+enum LapseReason {
+  SUPPLIER_NOT_FILED
+  PERIOD_MISMATCH
+  AMOUNT_MISMATCH
+  TAX_HEAD_MISMATCH
+  CREDIT_NOTE_PENDING
+  MISSING_IN_BOOKS
+  WRONG_GSTIN
+  DUPLICATE_ENTRY
+  CANCELLED_GSTIN
+  TIME_BARRED
+  BLOCKED_ITC
+  RCM_MISMATCH
+}
+
+enum LapseResponsibility {
+  SUPPLIER
+  CLIENT
+  SYSTEM
+}
+
+enum ConsentStatus {
+  ACTIVE
+  PAUSED
+  REVOKED
+  EXPIRED
+}
+
+enum AssuranceStatus {
+  DRAFT
+  SELF_ASSESSED
+  LIMITED_ASSURANCE
+  REASONABLE_ASSURANCE
+}
+
+enum ReviewDecisionType {
+  APPROVED
+  REJECTED
+  NEEDS_CHANGES
+}
+
+enum SubscriptionTier {
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  NEFT
+  CHEQUE
+}
+
+enum NotificationType {
+  SMS
+  WHATSAPP
+  EMAIL
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+}
+
+// =============================================================================
+// Core Models
+// =============================================================================
+
+/// CA firm registered on Axiom platform
+model Firm {
+  id                String           @id @default(cuid())
+  name              String
+  gstin             String           @unique @db.VarChar(15)
+  pan               String           @unique @db.VarChar(10)
+  address           String
+  subscription_tier SubscriptionTier @default(STARTER)
+  created_at        DateTime         @default(now())
+  updated_at        DateTime         @updatedAt
+
+  // Relations
+  users   User[]
+  clients Client[]
+
+  @@index([gstin])
+  @@index([pan])
+  @@map("firms")
+}
+
+/// User within a CA firm or external client/auditor
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  name          String
+  password_hash String
+  role          UserRole
+  firm_id       String?
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  // Relations
+  firm             Firm?             @relation(fields: [firm_id], references: [id], onDelete: SetNull)
+  reviewed_taxes   TaxComputation[]  @relation("ReviewedBy")
+  review_decisions ReviewDecision[]  @relation("ReviewerDecisions")
+  audit_actions    AuditTrailEntry[] @relation("AuditActor")
+
+  @@index([email])
+  @@index([firm_id])
+  @@index([role])
+  @@map("users")
+}
+
+/// Client entity managed by a CA firm
+model Client {
+  id         String     @id @default(cuid())
+  name       String
+  pan        String     @db.VarChar(10)
+  gstin      String?    @db.VarChar(15)
+  firm_id    String
+  type       ClientType
+  created_at DateTime   @default(now())
+  updated_at DateTime   @updatedAt
+
+  // Relations
+  firm               Firm                @relation(fields: [firm_id], references: [id], onDelete: Cascade)
+  tax_computations   TaxComputation[]
+  gst_reconciliations GSTReconciliation[]
+  consent_artifacts  ConsentArtifact[]
+  bank_statements    BankStatement[]
+  brsr_reports       BRSRReport[]
+  invoices           Invoice[]
+  notifications      Notification[]
+
+  @@unique([pan, firm_id])
+  @@index([firm_id])
+  @@index([gstin])
+  @@index([type])
+  @@map("clients")
+}
+
+// =============================================================================
+// Tax Computation Models
+// =============================================================================
+
+/// AI-computed tax liability for a client in a given assessment year
+model TaxComputation {
+  id              String                 @id @default(cuid())
+  client_id       String
+  tax_year        String                 @db.VarChar(9) // e.g., "2025-2026"
+  regime_choice   TaxRegime
+  income_details  Json                   // { salary, house_property, business, capital_gains, other_sources }
+  deductions      Json                   // { section_80c, section_80d, section_80g, hra, lta, nps, ... }
+  tax_liability   Decimal                @db.Decimal(15, 2)
+  status          TaxComputationStatus   @default(DRAFT)
+  reviewed_by     String?
+  created_at      DateTime               @default(now())
+  updated_at      DateTime               @updatedAt
+
+  // Relations
+  client           Client           @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  reviewer         User?            @relation("ReviewedBy", fields: [reviewed_by], references: [id], onDelete: SetNull)
+  review_decisions ReviewDecision[]
+
+  @@unique([client_id, tax_year])
+  @@index([client_id])
+  @@index([status])
+  @@index([tax_year])
+  @@map("tax_computations")
+}
+
+/// Review decision made by CA on an AI-computed tax liability
+model ReviewDecision {
+  id             String             @id @default(cuid())
+  computation_id String
+  reviewer_id    String
+  decision       ReviewDecisionType
+  comments       String?            @db.Text
+  created_at     DateTime           @default(now())
+
+  // Relations
+  computation TaxComputation @relation(fields: [computation_id], references: [id], onDelete: Cascade)
+  reviewer    User           @relation("ReviewerDecisions", fields: [reviewer_id], references: [id], onDelete: Cascade)
+
+  @@index([computation_id])
+  @@index([reviewer_id])
+  @@map("review_decisions")
+}
+
+// =============================================================================
+// GST Reconciliation Models
+// =============================================================================
+
+/// GST reconciliation summary for a client in a given period
+model GSTReconciliation {
+  id              String                    @id @default(cuid())
+  client_id       String
+  period          String                    @db.VarChar(7) // e.g., "2025-01" (YYYY-MM)
+  total_invoices  Int
+  matched         Int
+  mismatched      Int
+  match_rate      Decimal                   @db.Decimal(5, 2) // percentage
+  status          GSTReconciliationStatus   @default(PENDING)
+  created_at      DateTime                  @default(now())
+  updated_at      DateTime                  @updatedAt
+
+  // Relations
+  client     Client        @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  mismatches GSTMismatch[]
+
+  @@unique([client_id, period])
+  @@index([client_id])
+  @@index([status])
+  @@index([period])
+  @@map("gst_reconciliations")
+}
+
+/// Individual GST invoice mismatch between books and GSTR-2B
+model GSTMismatch {
+  id                String           @id @default(cuid())
+  reconciliation_id String
+  invoice_number    String
+  vendor_gstin      String           @db.VarChar(15)
+  book_amount       Decimal          @db.Decimal(15, 2)
+  gstr2b_amount     Decimal          @db.Decimal(15, 2)
+  difference        Decimal          @db.Decimal(15, 2)
+  action            GSTMismatchAction @default(PENDING)
+  lapse_reason      LapseReason?
+  responsibility    LapseResponsibility?
+  itc_impact        Decimal?         @db.Decimal(15, 2)
+  recommended_action String?
+  auto_resolves     Boolean          @default(false)
+  vendor_name       String?
+  created_at        DateTime         @default(now())
+  updated_at        DateTime         @updatedAt
+
+  // Relations
+  reconciliation GSTReconciliation @relation(fields: [reconciliation_id], references: [id], onDelete: Cascade)
+
+  @@index([reconciliation_id])
+  @@index([vendor_gstin])
+  @@index([action])
+  @@index([lapse_reason])
+  @@map("gst_mismatches")
+}
+
+// =============================================================================
+// Account Aggregator / DPDP Consent Models
+// =============================================================================
+
+/// DPDP-compliant consent artifact for Account Aggregator data fetch
+model ConsentArtifact {
+  id              String        @id @default(cuid())
+  client_id       String
+  purpose         String        // e.g., "TAX_COMPUTATION", "AUDIT_VERIFICATION"
+  fi_types        String[]      // e.g., ["DEPOSIT", "MUTUAL_FUND", "INSURANCE"]
+  date_range_from DateTime
+  date_range_to   DateTime
+  frequency       String        @default("ONETIME") // ONETIME, DAILY, MONTHLY
+  status          ConsentStatus @default(ACTIVE)
+  expires_at      DateTime
+  created_at      DateTime      @default(now())
+  updated_at      DateTime      @updatedAt
+
+  // Relations
+  client          Client          @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  bank_statements BankStatement[]
+
+  @@index([client_id])
+  @@index([status])
+  @@index([expires_at])
+  @@map("consent_artifacts")
+}
+
+/// Bank statement fetched via Account Aggregator framework
+model BankStatement {
+  id             String   @id @default(cuid())
+  client_id      String
+  consent_id     String
+  fip_id         String   // Financial Information Provider ID
+  account_number String   @db.VarChar(512) // Encrypted account number
+  transactions   Json     // Encrypted JSON blob of transactions
+  fetched_at     DateTime @default(now())
+
+  // Relations
+  client  Client          @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  consent ConsentArtifact @relation(fields: [consent_id], references: [id], onDelete: Cascade)
+
+  @@index([client_id])
+  @@index([consent_id])
+  @@index([fetched_at])
+  @@map("bank_statements")
+}
+
+// =============================================================================
+// Audit Trail (Blockchain-anchored)
+// =============================================================================
+
+/// Immutable audit trail entry anchored to Hyperledger/Polygon blockchain
+model AuditTrailEntry {
+  id              String   @id @default(cuid())
+  document_id     String
+  document_type   String   // e.g., "TAX_COMPUTATION", "GST_RETURN", "CONSENT_ARTIFACT"
+  action          String   // e.g., "CREATED", "REVIEWED", "APPROVED", "FILED", "AMENDED"
+  actor_id        String
+  blockchain_hash String?  @db.VarChar(66) // SHA-256 hash anchored to chain
+  blockchain_tx_id String? @db.VarChar(66) // Transaction ID on blockchain
+  metadata        Json?    // Additional context (IP, user agent, diff summary)
+  created_at      DateTime @default(now())
+
+  // Relations
+  actor User @relation("AuditActor", fields: [actor_id], references: [id], onDelete: Cascade)
+
+  @@index([document_id])
+  @@index([document_type])
+  @@index([actor_id])
+  @@index([created_at])
+  @@index([blockchain_hash])
+  @@map("audit_trail_entries")
+}
+
+// =============================================================================
+// BRSR / ESG Reporting
+// =============================================================================
+
+/// BRSR (Business Responsibility and Sustainability Report) for SEBI compliance
+model BRSRReport {
+  id               String          @id @default(cuid())
+  company_id       String
+  reporting_year   String          @db.VarChar(9) // e.g., "2025-2026"
+  attributes       Json            // 9 ESG attributes:
+  // {
+  //   governance_leadership_oversight: {...},
+  //   strategy_risk_management: {...},
+  //   stakeholder_engagement: {...},
+  //   environmental_stewardship: {...},
+  //   social_responsibility: {...},
+  //   human_rights: {...},
+  //   responsible_business_conduct: {...},
+  //   inclusive_growth: {...},
+  //   transparency_disclosures: {...}
+  // }
+  evidence_refs    String[]        // URIs to uploaded evidence documents
+  assurance_status AssuranceStatus @default(DRAFT)
+  created_at       DateTime        @default(now())
+  updated_at       DateTime        @updatedAt
+
+  // Relations
+  company Client @relation(fields: [company_id], references: [id], onDelete: Cascade)
+
+  @@unique([company_id, reporting_year])
+  @@index([company_id])
+  @@index([reporting_year])
+  @@index([assurance_status])
+  @@map("brsr_reports")
+}
+
+// =============================================================================
+// Billing & Invoicing
+// =============================================================================
+
+/// Invoice issued by CA firm to a client
+model Invoice {
+  id             String        @id @default(cuid())
+  client_id      String
+  firm_id        String
+  amount         Decimal       @db.Decimal(15, 2)
+  gst_amount     Decimal       @db.Decimal(15, 2) @default(0)
+  description    String        @db.Text
+  due_date       DateTime
+  status         InvoiceStatus @default(DRAFT)
+  invoice_number String        @unique
+  created_at     DateTime      @default(now())
+  updated_at     DateTime      @updatedAt
+
+  // Relations
+  client   Client    @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  payments Payment[]
+
+  @@index([client_id])
+  @@index([firm_id])
+  @@index([status])
+  @@index([due_date])
+  @@map("invoices")
+}
+
+/// Payment received against an invoice
+model Payment {
+  id           String        @id @default(cuid())
+  invoice_id   String
+  amount       Decimal       @db.Decimal(15, 2)
+  method       PaymentMethod
+  reference    String?
+  payment_date DateTime
+  notes        String?       @db.Text
+  created_at   DateTime      @default(now())
+
+  // Relations
+  invoice Invoice @relation(fields: [invoice_id], references: [id], onDelete: Cascade)
+
+  @@index([invoice_id])
+  @@index([payment_date])
+  @@map("payments")
+}
+
+// =============================================================================
+// Notifications (WhatsApp / SMS / Email)
+// =============================================================================
+
+/// Notification sent to client via WhatsApp, SMS, or Email
+model Notification {
+  id         String             @id @default(cuid())
+  client_id  String?
+  user_id    String
+  firm_id    String
+  type       NotificationType
+  template   String
+  message    String             @db.Text
+  status     NotificationStatus @default(QUEUED)
+  sent_at    DateTime?
+  metadata   Json?
+  created_at DateTime           @default(now())
+  updated_at DateTime           @updatedAt
+
+  // Relations
+  client     Client?            @relation(fields: [client_id], references: [id], onDelete: SetNull)
+
+  @@index([client_id])
+  @@index([user_id])
+  @@index([firm_id])
+  @@index([status])
+  @@index([created_at])
+  @@map("notifications")
+}
