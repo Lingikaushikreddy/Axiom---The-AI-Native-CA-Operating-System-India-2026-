@@ -1,0 +1,150 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --color-bg-primary: #ffffff;
+    --color-bg-secondary: #f8fafc;
+    --color-bg-tertiary: #f1f5f9;
+    --color-text-primary: #0f172a;
+    --color-text-secondary: #475569;
+    --color-text-muted: #94a3b8;
+    --color-border: #e2e8f0;
+    --color-border-hover: #cbd5e1;
+    --color-focus-ring: #3b82f6;
+    --sidebar-width: 260px;
+    --sidebar-collapsed-width: 68px;
+    --header-height: 56px;
+  }
+
+  .dark {
+    --color-bg-primary: #0f172a;
+    --color-bg-secondary: #1e293b;
+    --color-bg-tertiary: #334155;
+    --color-text-primary: #f1f5f9;
+    --color-text-secondary: #94a3b8;
+    --color-text-muted: #64748b;
+    --color-border: #334155;
+    --color-border-hover: #475569;
+    --color-focus-ring: #60a5fa;
+  }
+
+  * {
+    @apply border-[var(--color-border)];
+  }
+
+  body {
+    @apply bg-[var(--color-bg-primary)] text-[var(--color-text-primary)] font-sans antialiased;
+  }
+
+  /* Numeric data should use monospace font */
+  .font-data {
+    @apply font-mono tabular-nums;
+  }
+}
+
+@layer components {
+  /* Keyboard focus ring - prominent for accessibility */
+  .focus-ring {
+    @apply outline-none ring-2 ring-[var(--color-focus-ring)] ring-offset-2 ring-offset-[var(--color-bg-primary)];
+  }
+
+  /* Keyboard shortcut badge */
+  .kbd {
+    @apply inline-flex items-center justify-center h-5 min-w-[20px] px-1.5
+           text-[10px] font-medium font-mono leading-none
+           bg-[var(--color-bg-tertiary)] text-[var(--color-text-secondary)]
+           border border-[var(--color-border)] rounded
+           shadow-[0_1px_0_1px_rgba(0,0,0,0.05)];
+  }
+
+  /* Tally-style keyboard navigation highlight */
+  .keyboard-nav-active {
+    @apply relative after:absolute after:inset-0 after:border-2 after:border-axiom-primary-500
+           after:rounded after:pointer-events-none after:animate-pulse-soft;
+  }
+
+  /* Data cell styles for tables */
+  .data-cell {
+    @apply px-3 py-2 text-data-sm font-mono tabular-nums text-right;
+  }
+
+  .data-cell-negative {
+    @apply data-cell text-axiom-danger-600 dark:text-axiom-danger-400;
+  }
+
+  .data-cell-positive {
+    @apply data-cell text-axiom-success-600 dark:text-axiom-success-400;
+  }
+
+  /* Card hover lift effect */
+  .card-interactive {
+    @apply bg-[var(--color-bg-primary)] border border-[var(--color-border)]
+           rounded-lg shadow-card transition-all duration-200
+           hover:shadow-card-hover hover:border-[var(--color-border-hover)]
+           focus-within:ring-2 focus-within:ring-[var(--color-focus-ring)];
+  }
+
+  /* Status badge variants */
+  .badge-pending {
+    @apply inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium
+           bg-axiom-accent-100 text-axiom-accent-800 dark:bg-axiom-accent-900/30 dark:text-axiom-accent-300;
+  }
+
+  .badge-success {
+    @apply inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium
+           bg-axiom-success-100 text-axiom-success-800 dark:bg-axiom-success-900/30 dark:text-axiom-success-300;
+  }
+
+  .badge-danger {
+    @apply inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium
+           bg-axiom-danger-100 text-axiom-danger-800 dark:bg-axiom-danger-900/30 dark:text-axiom-danger-300;
+  }
+
+  /* Scrollbar styling */
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    @apply bg-[var(--color-border)] rounded-full hover:bg-[var(--color-border-hover)];
+  }
+}
+
+@layer utilities {
+  /* Indian number formatting helper marker */
+  .indian-number {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+  }
+
+  /* Transition utilities for sidebar */
+  .sidebar-transition {
+    @apply transition-[width,transform] duration-200 ease-in-out;
+  }
+
+  /* Content area shift when sidebar toggles */
+  .content-shift {
+    @apply transition-[margin-left,padding-left] duration-200 ease-in-out;
+  }
+
+  /* Mobile: no sidebar margin */
+  @media (max-width: 767px) {
+    .content-shift {
+      margin-left: 0 !important;
+    }
+  }
+
+  /* Responsive table wrapper */
+  .table-responsive {
+    @apply overflow-x-auto -mx-4 px-4;
+  }
+}
