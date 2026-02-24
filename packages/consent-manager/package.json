@@ -1,0 +1,24 @@
+{
+  "name": "@axiom/consent-manager",
+  "version": "1.0.0",
+  "description": "DPDP Act 2023 consent management with artifact creation, purpose registry, and compliance audit logging",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "lint": "eslint src/",
+    "test": "jest"
+  },
+  "dependencies": {
+    "zod": "^3.23.0",
+    "date-fns": "^3.6.0",
+    "@axiom/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0",
+    "@types/node": "^20.14.0"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}
