@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "display": "Axiom Base",
+  "compilerOptions": {
+    /* Language & Environment */
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+
+    /* Strict Type-Checking */
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "exactOptionalPropertyTypes": false,
+    "forceConsistentCasingInFileNames": true,
+
+    /* Emit */
+    "noEmit": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+
+    /* Interop */
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "allowSyntheticDefaultImports": true,
+    "skipLibCheck": true,
+
+    /* Path Aliases */
+    "baseUrl": ".",
+    "paths": {
+      "@axiom/db": ["packages/db/src/index.ts"],
+      "@axiom/db/*": ["packages/db/src/*"],
+      "@axiom/ui": ["packages/ui/src/index.ts"],
+      "@axiom/ui/*": ["packages/ui/src/*"],
+      "@axiom/config": ["packages/config/src/index.ts"],
+      "@axiom/config/*": ["packages/config/src/*"],
+      "@axiom/utils": ["packages/utils/src/index.ts"],
+      "@axiom/utils/*": ["packages/utils/src/*"],
+      "@axiom/types": ["packages/types/src/index.ts"],
+      "@axiom/types/*": ["packages/types/src/*"],
+      "@axiom/aa-client": ["packages/aa-client/src/index.ts"],
+      "@axiom/aa-client/*": ["packages/aa-client/src/*"],
+      "@axiom/gst-client": ["packages/gst-client/src/index.ts"],
+      "@axiom/gst-client/*": ["packages/gst-client/src/*"],
+      "@axiom/validators": ["packages/validators/src/index.ts"],
+      "@axiom/validators/*": ["packages/validators/src/*"]
+    }
+  },
+  "exclude": [
+    "node_modules",
+    "dist",
+    ".next",
+    ".turbo",
+    "coverage",
+    "**/*.test.ts",
+    "**/*.spec.ts"
+  ]
+}

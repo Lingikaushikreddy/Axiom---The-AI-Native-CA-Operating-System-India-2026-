@@ -1,0 +1,75 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["**/.env.*local", ".env.local", ".env"],
+  "globalEnv": [
+    "NODE_ENV",
+    "DATABASE_URL",
+    "REDIS_URL",
+    "JWT_SECRET",
+    "ENCRYPTION_KEY"
+  ],
+  "globalPassThroughEnv": [
+    "AA_CLIENT_ID",
+    "AA_CLIENT_SECRET",
+    "AA_BASE_URL",
+    "SAHAMATI_REGISTRY_URL",
+    "VISHVASYA_ENDPOINT",
+    "VISHVASYA_API_KEY",
+    "GST_API_BASE_URL",
+    "GST_API_KEY",
+    "ULI_BASE_URL",
+    "ULI_CLIENT_ID",
+    "ULI_CLIENT_SECRET",
+    "OCI_REGION",
+    "OCI_TENANCY_OCID",
+    "OCI_COMPARTMENT_OCID",
+    "SENTRY_DSN",
+    "AI_ENGINE_URL"
+  ],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["src/**", "tsconfig.json", "package.json"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
+      "env": ["NEXT_PUBLIC_APP_URL", "NEXT_PUBLIC_WS_URL"]
+    },
+    "dev": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "persistent": true
+    },
+    "lint": {
+      "dependsOn": ["^build"],
+      "inputs": ["src/**", "eslint.config.*", ".eslintrc.*", "tsconfig.json"]
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "inputs": ["src/**", "tests/**", "**/*.test.*", "**/*.spec.*"],
+      "outputs": ["coverage/**"],
+      "env": ["DATABASE_URL", "REDIS_URL"]
+    },
+    "type-check": {
+      "dependsOn": ["^build"],
+      "inputs": ["src/**", "tsconfig.json"]
+    },
+    "db:generate": {
+      "cache": false,
+      "inputs": ["prisma/schema.prisma"]
+    },
+    "db:push": {
+      "cache": false,
+      "inputs": ["prisma/schema.prisma"]
+    },
+    "db:migrate": {
+      "cache": false,
+      "inputs": ["prisma/**"]
+    },
+    "db:seed": {
+      "cache": false,
+      "dependsOn": ["db:generate"]
+    },
+    "clean": {
+      "cache": false
+    }
+  }
+}
