@@ -1,0 +1,24 @@
+{
+  "name": "@axiom/tax-engine",
+  "version": "1.0.0",
+  "description": "Income Tax computation engine for the new Income Tax Act 2025 with section mapping, tax year handling, and regulatory monitoring",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "lint": "eslint src/",
+    "test": "jest"
+  },
+  "dependencies": {
+    "zod": "^3.23.0",
+    "date-fns": "^3.6.0",
+    "@axiom/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0",
+    "@types/node": "^20.14.0"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}
