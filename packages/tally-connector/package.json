@@ -1,0 +1,23 @@
+{
+  "name": "@axiom/tally-connector",
+  "version": "1.0.0",
+  "description": "Tally Prime XML-over-HTTP connector — sync ledgers, vouchers, and stock items from Tally running on localhost:9000",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "lint": "eslint src/",
+    "test": "jest"
+  },
+  "dependencies": {
+    "zod": "^3.23.0",
+    "@axiom/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0",
+    "@types/node": "^20.14.0"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}
