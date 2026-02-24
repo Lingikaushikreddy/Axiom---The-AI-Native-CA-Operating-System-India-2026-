@@ -1,0 +1,22 @@
+{
+  "name": "@axiom/shared",
+  "version": "1.0.0",
+  "description": "Shared utilities, constants, validators, and error classes for the Axiom platform",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "lint": "eslint src/",
+    "test": "jest"
+  },
+  "dependencies": {
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0",
+    "@types/node": "^20.14.0"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}
