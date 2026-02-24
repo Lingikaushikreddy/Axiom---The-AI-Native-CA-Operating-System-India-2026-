@@ -1,0 +1,23 @@
+{
+  "name": "@axiom/blockchain",
+  "version": "1.0.0",
+  "description": "Blockchain integration for document hashing, audit trails, and Vishvasya BaaS connectivity",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "lint": "eslint src/",
+    "test": "jest"
+  },
+  "dependencies": {
+    "zod": "^3.23.0",
+    "@axiom/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0",
+    "@types/node": "^20.14.0"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}
