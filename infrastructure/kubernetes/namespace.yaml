@@ -1,0 +1,17 @@
+# =============================================================================
+# Axiom - Kubernetes Namespace
+# =============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: axiom
+  labels:
+    app.kubernetes.io/name: axiom
+    app.kubernetes.io/part-of: axiom-platform
+    app.kubernetes.io/managed-by: kubectl
+    environment: production
+    data-classification: confidential
+  annotations:
+    description: "Axiom - AI-Native CA Operating System for Indian accounting firms"
+    compliance.axiom.io/dpdp: "true"
+    compliance.axiom.io/data-residency: "india"

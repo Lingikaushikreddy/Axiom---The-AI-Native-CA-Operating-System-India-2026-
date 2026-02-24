@@ -1,0 +1,163 @@
+# =============================================================================
+# Axiom - Nginx Ingress Controller Configuration
+# TLS termination, rate limiting, path-based routing
+# =============================================================================
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: axiom-ingress
+  namespace: axiom
+  labels:
+    app.kubernetes.io/name: axiom-ingress
+    app.kubernetes.io/part-of: axiom-platform
+  annotations:
+    # Ingress class
+    kubernetes.io/ingress.class: nginx
+
+    # TLS / SSL
+    cert-manager.io/cluster-issuer: letsencrypt-production
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/hsts: "true"
+    nginx.ingress.kubernetes.io/hsts-max-age: "31536000"
+    nginx.ingress.kubernetes.io/hsts-include-subdomains: "true"
+
+    # Rate limiting
+    nginx.ingress.kubernetes.io/limit-rps: "50"
+    nginx.ingress.kubernetes.io/limit-rpm: "1000"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "3"
+    nginx.ingress.kubernetes.io/limit-connections: "25"
+
+    # Security headers
+    nginx.ingress.kubernetes.io/configuration-snippet: |
+      more_set_headers "X-Frame-Options: DENY";
+      more_set_headers "X-Content-Type-Options: nosniff";
+      more_set_headers "X-XSS-Protection: 1; mode=block";
+      more_set_headers "Referrer-Policy: strict-origin-when-cross-origin";
+      more_set_headers "Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://api.axiom.in wss://realtime.axiom.in; frame-ancestors 'none'";
+      more_set_headers "Permissions-Policy: camera=(), microphone=(), geolocation=()";
+      more_set_headers "Strict-Transport-Security: max-age=31536000; includeSubDomains; preload";
+
+    # Request body size (for document uploads)
+    nginx.ingress.kubernetes.io/proxy-body-size: "50m"
+
+    # Timeouts
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "30"
+
+    # CORS
+    nginx.ingress.kubernetes.io/enable-cors: "true"
+    nginx.ingress.kubernetes.io/cors-allow-origin: "https://app.axiom.in,https://axiom.in"
+    nginx.ingress.kubernetes.io/cors-allow-methods: "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+    nginx.ingress.kubernetes.io/cors-allow-headers: "Authorization, Content-Type, X-Request-ID, X-Consent-Token"
+    nginx.ingress.kubernetes.io/cors-max-age: "3600"
+
+    # WAF / ModSecurity (if installed)
+    nginx.ingress.kubernetes.io/enable-modsecurity: "true"
+    nginx.ingress.kubernetes.io/modsecurity-snippet: |
+      SecRuleEngine On
+      SecRule REQUEST_HEADERS:Content-Type "text/xml" "id:200001,phase:1,t:none,t:lowercase,deny,status:406,msg:'XML content type not allowed'"
+
+spec:
+  tls:
+    - hosts:
+        - app.axiom.in
+        - api.axiom.in
+        - ai.axiom.in
+      secretName: axiom-tls-cert
+
+  rules:
+    # Web frontend: app.axiom.in
+    - host: app.axiom.in
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: axiom-web
+                port:
+                  number: 80
+
+    # API server: api.axiom.in
+    - host: api.axiom.in
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: axiom-api
+                port:
+                  number: 80
+
+    # AI engine: ai.axiom.in
+    - host: ai.axiom.in
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: axiom-ai-engine
+                port:
+                  number: 80
+
+---
+# Alternative: Single-domain path-based routing
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: axiom-ingress-path-based
+  namespace: axiom
+  labels:
+    app.kubernetes.io/name: axiom-ingress-path-based
+    app.kubernetes.io/part-of: axiom-platform
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    cert-manager.io/cluster-issuer: letsencrypt-production
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/limit-rps: "50"
+    nginx.ingress.kubernetes.io/limit-rpm: "1000"
+    nginx.ingress.kubernetes.io/limit-burst-multiplier: "3"
+    nginx.ingress.kubernetes.io/use-regex: "true"
+
+    # Rewrite /api/* to /* for the API service
+    nginx.ingress.kubernetes.io/rewrite-target: /$2
+spec:
+  tls:
+    - hosts:
+        - axiom.in
+      secretName: axiom-single-domain-tls
+
+  rules:
+    - host: axiom.in
+      http:
+        paths:
+          # Web frontend: / (default)
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: axiom-web
+                port:
+                  number: 80
+
+          # API server: /api/*
+          - path: /api(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: axiom-api
+                port:
+                  number: 80
+
+          # AI engine: /ai/*
+          - path: /ai(/|$)(.*)
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: axiom-ai-engine
+                port:
+                  number: 80

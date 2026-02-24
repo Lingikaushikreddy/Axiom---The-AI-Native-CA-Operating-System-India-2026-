@@ -1,0 +1,181 @@
+# =============================================================================
+# Axiom - Web Frontend Deployment
+# Next.js Application
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: axiom-web
+  namespace: axiom
+  labels:
+    app.kubernetes.io/name: axiom-web
+    app.kubernetes.io/component: web-frontend
+    app.kubernetes.io/part-of: axiom-platform
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: axiom-web
+      app.kubernetes.io/component: web-frontend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: axiom-web
+        app.kubernetes.io/component: web-frontend
+        app.kubernetes.io/part-of: axiom-platform
+    spec:
+      serviceAccountName: axiom-web-sa
+      terminationGracePeriodSeconds: 30
+
+      containers:
+        - name: web
+          image: ap-mumbai-1.ocir.io/axiom/axiom-web:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+
+          env:
+            - name: NODE_ENV
+              value: "production"
+            - name: NEXT_PUBLIC_API_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: axiom-config
+                  key: API_BASE_URL
+            - name: NEXT_PUBLIC_APP_NAME
+              value: "Axiom"
+            - name: NEXT_PUBLIC_AA_REDIRECT_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: axiom-config
+                  key: AA_REDIRECT_URL
+            - name: NEXTAUTH_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: axiom-config
+                  key: NEXTAUTH_URL
+            - name: NEXTAUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: axiom-secrets
+                  key: NEXTAUTH_SECRET
+
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1Gi"
+
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: nextjs-cache
+              mountPath: /app/.next/cache
+
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: nextjs-cache
+          emptyDir:
+            sizeLimit: 500Mi
+
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app.kubernetes.io/name
+                      operator: In
+                      values:
+                        - axiom-web
+                topologyKey: kubernetes.io/hostname
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: axiom-web
+  namespace: axiom
+  labels:
+    app.kubernetes.io/name: axiom-web
+    app.kubernetes.io/component: web-frontend
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: axiom-web
+    app.kubernetes.io/component: web-frontend
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: axiom-web-hpa
+  namespace: axiom
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: axiom-web
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 75
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: axiom-web-sa
+  namespace: axiom
+  labels:
+    app.kubernetes.io/name: axiom-web

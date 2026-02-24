@@ -1,0 +1,257 @@
+# =============================================================================
+# Axiom - AI Engine Deployment
+# Tax computation AI, OCR engine, GST reconciliation ML
+# GPU-accelerated workloads
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: axiom-ai-engine
+  namespace: axiom
+  labels:
+    app.kubernetes.io/name: axiom-ai-engine
+    app.kubernetes.io/component: ai-engine
+    app.kubernetes.io/part-of: axiom-platform
+    app.kubernetes.io/version: "1.0.0"
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: axiom-ai-engine
+      app.kubernetes.io/component: ai-engine
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: axiom-ai-engine
+        app.kubernetes.io/component: ai-engine
+        app.kubernetes.io/part-of: axiom-platform
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: axiom-ai-engine-sa
+      terminationGracePeriodSeconds: 60
+
+      # GPU node affinity for OCR and ML inference
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: workload
+                    operator: In
+                    values:
+                      - gpu
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: nvidia.com/gpu.product
+                    operator: In
+                    values:
+                      - NVIDIA-A10
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchExpressions:
+                    - key: app.kubernetes.io/name
+                      operator: In
+                      values:
+                        - axiom-ai-engine
+                topologyKey: kubernetes.io/hostname
+
+      tolerations:
+        - key: nvidia.com/gpu
+          operator: Exists
+          effect: NoSchedule
+
+      initContainers:
+        # Download latest AI models from OCI Object Storage on startup
+        - name: model-loader
+          image: ap-mumbai-1.ocir.io/axiom/axiom-model-loader:latest
+          command: ["sh", "-c"]
+          args:
+            - |
+              echo "Downloading AI models from Object Storage..."
+              oci os object bulk-download \
+                --bucket-name axiom-ai-models-production \
+                --download-dir /models \
+                --prefix "v1/" \
+                --overwrite
+              echo "Model download complete."
+          volumeMounts:
+            - name: model-storage
+              mountPath: /models
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+      containers:
+        - name: ai-engine
+          image: ap-mumbai-1.ocir.io/axiom/axiom-ai-engine:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+            - name: grpc
+              containerPort: 50051
+              protocol: TCP
+
+          envFrom:
+            - configMapRef:
+                name: axiom-config
+            - secretRef:
+                name: axiom-secrets
+
+          env:
+            - name: SERVICE_NAME
+              value: "axiom-ai-engine"
+            - name: MODEL_PATH
+              value: "/models"
+            - name: CUDA_VISIBLE_DEVICES
+              value: "0"
+            - name: MAX_BATCH_SIZE
+              value: "32"
+            - name: OCR_ENGINE
+              value: "tesseract-indic"
+            - name: TAX_MODEL_VERSION
+              value: "v2025.1"
+            - name: GST_RECONCILER_MODEL_VERSION
+              value: "v2025.1"
+            - name: WORKERS
+              value: "4"
+
+          resources:
+            requests:
+              cpu: "2000m"
+              memory: "4Gi"
+              nvidia.com/gpu: "1"
+            limits:
+              cpu: "4000m"
+              memory: "8Gi"
+              nvidia.com/gpu: "1"
+
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 3
+
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 30
+
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+
+          volumeMounts:
+            - name: model-storage
+              mountPath: /models
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: shm
+              mountPath: /dev/shm
+
+      volumes:
+        - name: model-storage
+          emptyDir:
+            sizeLimit: 10Gi
+        - name: tmp
+          emptyDir: {}
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Gi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: axiom-ai-engine
+  namespace: axiom
+  labels:
+    app.kubernetes.io/name: axiom-ai-engine
+    app.kubernetes.io/component: ai-engine
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+    - name: grpc
+      port: 50051
+      targetPort: grpc
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: axiom-ai-engine
+    app.kubernetes.io/component: ai-engine
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: axiom-ai-engine-hpa
+  namespace: axiom
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: axiom-ai-engine
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 60
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 70
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: axiom-ai-engine-sa
+  namespace: axiom
+  labels:
+    app.kubernetes.io/name: axiom-ai-engine

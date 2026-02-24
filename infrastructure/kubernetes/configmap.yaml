@@ -1,0 +1,77 @@
+# =============================================================================
+# Axiom - ConfigMap (Non-sensitive configuration)
+# =============================================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: axiom-config
+  namespace: axiom
+  labels:
+    app.kubernetes.io/name: axiom-config
+    app.kubernetes.io/part-of: axiom-platform
+data:
+  # --- Application ---
+  APP_NAME: "Axiom"
+  APP_ENV: "production"
+  LOG_LEVEL: "info"
+  LOG_FORMAT: "json"
+
+  # --- API Configuration ---
+  API_BASE_URL: "https://api.axiom.in"
+  API_PORT: "3001"
+  API_CORS_ORIGINS: "https://app.axiom.in,https://axiom.in"
+  API_REQUEST_TIMEOUT_MS: "30000"
+
+  # --- Web Configuration ---
+  NEXTAUTH_URL: "https://app.axiom.in"
+  AA_REDIRECT_URL: "https://app.axiom.in/aa/callback"
+  NEXT_PUBLIC_SENTRY_ENVIRONMENT: "production"
+
+  # --- Database ---
+  DATABASE_POOL_MIN: "5"
+  DATABASE_POOL_MAX: "20"
+  DATABASE_QUERY_TIMEOUT_MS: "15000"
+
+  # --- AI Engine ---
+  AI_ENGINE_URL: "http://axiom-ai-engine.axiom.svc.cluster.local"
+  AI_ENGINE_GRPC_URL: "axiom-ai-engine.axiom.svc.cluster.local:50051"
+  AI_MAX_CONCURRENT_REQUESTS: "50"
+  OCR_SUPPORTED_LANGUAGES: "en,hi,ta,te,kn,ml,bn,gu,mr,pa"
+  TAX_COMPUTATION_MODEL: "axiom-tax-v2025.1"
+  GST_RECONCILER_MODEL: "axiom-gst-v2025.1"
+
+  # --- Account Aggregator ---
+  AA_GATEWAY_URL: "https://aa.sahamati.org.in"
+  AA_FIU_ID: "axiom-fiu-001"
+  AA_CONSENT_EXPIRY_DAYS: "365"
+  AA_SUPPORTED_FI_TYPES: "DEPOSIT,MUTUAL_FUND,INSURANCE,EQUITIES,SIP,GOVT_SECURITIES"
+
+  # --- GST ---
+  GST_API_BASE_URL: "https://devapi.gst.gov.in"
+  GST_SANDBOX_MODE: "false"
+  GST_RECONCILIATION_TOLERANCE_PERCENT: "1.0"
+  GST_RECONCILIATION_TOLERANCE_ABSOLUTE_INR: "10"
+
+  # --- Blockchain / Audit Trail ---
+  BLOCKCHAIN_NETWORK: "hyperledger-besu"
+  BLOCKCHAIN_RPC_URL: "http://axiom-blockchain.axiom.svc.cluster.local:8545"
+  BLOCKCHAIN_CHANNEL: "axiom-audit"
+  AUDIT_HASH_ALGORITHM: "SHA-256"
+
+  # --- Cache ---
+  REDIS_URL: "redis://axiom-redis.axiom.svc.cluster.local:6379"
+  REDIS_KEY_PREFIX: "axiom:"
+  CACHE_TTL_SECONDS: "3600"
+
+  # --- Feature Flags ---
+  FEATURE_PILLAR_TWO_ENABLED: "true"
+  FEATURE_BRSR_ENABLED: "true"
+  FEATURE_AA_ENABLED: "true"
+  FEATURE_BLOCKCHAIN_AUDIT: "true"
+  FEATURE_OCR_INDIC_LANGUAGES: "true"
+
+  # --- Compliance ---
+  DATA_RESIDENCY_REGION: "india"
+  DPDP_COMPLIANCE_MODE: "strict"
+  CONSENT_REVOCATION_GRACE_HOURS: "24"
+  REGULATORY_RETENTION_YEARS: "8"
