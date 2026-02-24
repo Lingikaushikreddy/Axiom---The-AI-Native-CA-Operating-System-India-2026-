@@ -1,0 +1,26 @@
+{
+  "name": "@axiom/aa-gateway",
+  "version": "1.0.0",
+  "description": "Account Aggregator gateway for ReBIT-compliant consent management, FI fetch, and FIP registry integration",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "lint": "eslint src/",
+    "test": "jest"
+  },
+  "dependencies": {
+    "zod": "^3.23.0",
+    "jose": "^5.6.0",
+    "node-forge": "^1.3.1",
+    "@axiom/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.0",
+    "@types/node": "^20.14.0",
+    "@types/node-forge": "^1.3.11"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}
