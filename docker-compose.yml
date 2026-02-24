@@ -1,0 +1,149 @@
+version: "3.9"
+
+services:
+  # --------------------------------------------------------------------------
+  # PostgreSQL 16 — Primary Database
+  # --------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    container_name: axiom-postgres
+    restart: unless-stopped
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_USER: axiom
+      POSTGRES_PASSWORD: axiom_dev_password
+      POSTGRES_DB: axiom_dev
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - axiom-postgres-data:/var/lib/postgresql/data
+    networks:
+      - axiom-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U axiom -d axiom_dev"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # --------------------------------------------------------------------------
+  # Redis 7 — Cache, Sessions, Pub/Sub
+  # --------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: axiom-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - axiom-redis-data:/data
+    networks:
+      - axiom-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # --------------------------------------------------------------------------
+  # API Server — Node.js / Express or Fastify
+  # --------------------------------------------------------------------------
+  api:
+    container_name: axiom-api
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://axiom:axiom_dev_password@postgres:5432/axiom_dev?schema=public
+      REDIS_URL: redis://redis:6379
+      AI_ENGINE_URL: http://ai-engine:8000
+      PORT: 4000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - axiom-network
+    volumes:
+      - ./apps/api/src:/app/apps/api/src:ro
+      - ./packages:/app/packages:ro
+
+  # --------------------------------------------------------------------------
+  # Web App — Next.js Frontend
+  # --------------------------------------------------------------------------
+  web:
+    container_name: axiom-web
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_WS_URL: ws://localhost:4000
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+    depends_on:
+      - api
+    networks:
+      - axiom-network
+    volumes:
+      - ./apps/web/src:/app/apps/web/src:ro
+      - ./packages:/app/packages:ro
+
+  # --------------------------------------------------------------------------
+  # AI Engine — Python / FastAPI
+  # --------------------------------------------------------------------------
+  ai-engine:
+    container_name: axiom-ai-engine
+    build:
+      context: ./apps/ai-engine
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      PYTHONUNBUFFERED: "1"
+      DATABASE_URL: postgresql://axiom:axiom_dev_password@postgres:5432/axiom_dev?schema=public
+      REDIS_URL: redis://redis:6379
+      PORT: 8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - axiom-network
+    volumes:
+      - ./apps/ai-engine/app:/app/app:ro
+
+# ----------------------------------------------------------------------------
+# Named Volumes
+# ----------------------------------------------------------------------------
+volumes:
+  axiom-postgres-data:
+    driver: local
+  axiom-redis-data:
+    driver: local
+
+# ----------------------------------------------------------------------------
+# Networks
+# ----------------------------------------------------------------------------
+networks:
+  axiom-network:
+    driver: bridge
+    name: axiom-network
